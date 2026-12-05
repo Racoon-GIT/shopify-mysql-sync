@@ -7,7 +7,7 @@
      - Keep "Tried & discarded" entries while still relevant: they prevent re-proposing dead ends. -->
 
 ## Current state
-Pipeline: shipped · item: new-model collections pass (A1) · plan: docs/shopify-api-2026-10/plan.md · gate-1: Ale 2026-11-05 (GATE:1+xproj, programme plan rev. 2.1 55e28ff; re-confirmed 2026-11-20) · gate-2: mutate-verify 5/5 PASS on 377489d clean-tree (docs/gate-2-log.md); GATE:2+push Ale 2026-11-20 (programme PROGRAM.md c178f93); pushed 8e8fccd
+Pipeline: build · item: A1b full pin bump · plan: docs/shopify-api-2026-10/plan.md · gate-1: Ale 2026-11-05 (GATE:1+xproj, programme plan rev. 2.1 55e28ff; A1b is §2 of IT/SVILUPPO/docs/shopify-api-2026-10/plan.md) · gate-2: pending (mutants halted by Ale 2026-11-23: suite green + coordinator review)
 
 **Phase**: the daily sync runs in production on Render (`shopify-sync-ws`, FREE, Frankfurt, 03:00 Rome). The sync-lag watchdog is live and watched. **A1 is shipped**: `build_product_collections_map` = legacy REST map + one GraphQL pass at `2026-10` that appends the titles of collections REST cannot see (service pin untouched). Pushed `7a2d4fe..8e8fccd` 2026-11-20. Per the coordinator (programme `PROGRAM.md` `5d9368f`, not re-measured here): live 18:11 Rome; first run 2026-11-21 03:00 — AC1 green, AC2(b) green (9,799 rows, 0 deleted, 263 rows legacy BEST-SELLER drift only), AC4 LagCheck 08:00 clean; AC3 and AC5 open.
 - Scheduler job `f5798d47-49bf-4fc2-bd00-3967af175293` `Shopify-MySQL-Sync_LagCheck`: cron `0 8-21 * * *` Europe/Rome, `?hours=48`, timeout 60 s.
