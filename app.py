@@ -10,7 +10,16 @@ import time
 from flask import Flask, jsonify, request
 
 from src import lag_check, shopify_client
-from src.config import Config
+from src.config import Config, log, resolve_api_version
+
+# Il servizio rifiuta di partire se SHOPIFY_API_VERSION e' impostata a un valore
+# diverso dal pin di build: una env obsoleta non sposta in silenzio la sync, che
+# cancella le varianti non viste. Fallire qui = gunicorn non parte, la riga e' nei log.
+try:
+    resolve_api_version()
+except ValueError as _exc:
+    log(f"❌ Avvio rifiutato: {_exc}")
+    raise RuntimeError(str(_exc)) from _exc
 
 app = Flask(__name__)
 
@@ -33,8 +42,6 @@ sync_status = {
 def run_sync():
     """Esegue la sincronizzazione in un thread separato."""
     from shopify_to_mysql import main as sync_main
-    from src.config import log
-
     shopify_client.reset_new_model_collections_status()
     with _sync_lock:
         sync_status["last_error"] = None

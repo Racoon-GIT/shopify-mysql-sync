@@ -31,7 +31,7 @@ Populates the `online_products` table read by Feed-Exporter, SEO-PILOT and other
 ```
 SHOPIFY_DOMAIN          # e.g. racoon-lab.myshopify.com
 SHOPIFY_TOKEN           # Shopify Admin API access token
-SHOPIFY_API_VERSION     # Default: 2024-04
+SHOPIFY_API_VERSION     # Optional; if set must equal the build pin (src/config.py, 2026-10) or the service refuses to start
 DB_HOST                 # MySQL host
 DB_USER                 # MySQL user
 DB_PASS                 # MySQL password (NOT DB_PASSWORD)

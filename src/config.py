@@ -25,10 +25,33 @@ VALID_TAGS = frozenset({
 })
 
 
+# Versione API del servizio (A1b, programma Shopify API 2026-10): unica costante,
+# usata da sync (GraphQL prodotti), lag-check, mappa collezioni REST legacy e
+# reset_variants. SHOPIFY_API_VERSION, se impostata, deve essere uguale: altrimenti
+# il servizio rifiuta di partire (vedi `resolve_api_version`). Mai un default silenzioso.
+SHOPIFY_API_VERSION = "2026-10"
+
 # Versione API dedicata al passo "collezioni del nuovo modello" (Shopify 2026-07+):
-# REST non le vede a nessuna versione, GraphQL solo da 2026-07. Non e' il pin del
-# servizio (`Config.api_version`, SHOPIFY_API_VERSION, render.yaml): quello non si tocca.
+# REST non le vede a nessuna versione, GraphQL solo da 2026-07. Costante separata dal
+# pin del servizio: oggi coincidono, ma il passo non legge mai `Config.api_version`.
 NEW_MODEL_COLLECTIONS_API_VERSION = "2026-10"
+
+
+def resolve_api_version() -> str:
+    """
+    Versione API del servizio: la costante `SHOPIFY_API_VERSION`.
+
+    Se la env var SHOPIFY_API_VERSION e' impostata e diversa dalla costante, solleva
+    ValueError (una env obsoleta non deve spostare in silenzio una sync che CANCELLA
+    le varianti non viste). Env assente o vuota = costante.
+    """
+    requested = (os.getenv("SHOPIFY_API_VERSION") or "").strip()
+    if requested and requested != SHOPIFY_API_VERSION:
+        raise ValueError(
+            f"SHOPIFY_API_VERSION={requested} non ammessa: questa build e' scritta "
+            f"per {SHOPIFY_API_VERSION} (rimuovi la env var o impostala a {SHOPIFY_API_VERSION})"
+        )
+    return SHOPIFY_API_VERSION
 
 
 @dataclass
@@ -105,8 +128,12 @@ class Config:
             log(f"❌ Variabili d'ambiente mancanti: {', '.join(errors)}")
             sys.exit(1)
 
-        # API Version (con default)
-        api_version = os.getenv("SHOPIFY_API_VERSION", "2024-04")
+        # API Version: costante di build; env diversa = rifiuto esplicito
+        try:
+            api_version = resolve_api_version()
+        except ValueError as exc:
+            log(f"❌ {exc}")
+            sys.exit(1)
 
         # Debug mode
         debug = os.getenv("DEBUG", "true").lower() in ("true", "1", "yes")

@@ -468,7 +468,7 @@ except:
 
 ### 10.1 Shopify API Updates
 
-**Current version**: 2024-04  
+**Current version**: 2026-10 (constant `SHOPIFY_API_VERSION` in `src/config.py`; the text below was written at 2024-04)  
 **Next update**: check deprecations every 3 months  
 **Breaking changes**: test on dev store before production
 

@@ -701,9 +701,9 @@ class TestLegacyAndPinUnchanged:
         assert urls == {"https://shop.example.com/admin/api/2026-10/graphql.json"}
         assert all(u == GQL_NEW_URL for u, _ in client._session.graphql_calls)
 
-    def test_service_pin_and_url_builders_unchanged(self):
+    def test_url_builders_follow_config_api_version(self):
         config = _make_config()
-        assert config.api_version == "2024-04"
+        assert config.api_version == "2024-04"  # fixture, built directly (not from_env)
         assert config.api_url("products.json") == "https://shop.example.com/admin/api/2024-04/products.json"
         assert config.graphql_url() == "https://shop.example.com/admin/api/2024-04/graphql.json"
         assert config.new_model_collections_graphql_url() == "https://shop.example.com/admin/api/2026-10/graphql.json"
