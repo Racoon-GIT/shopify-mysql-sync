@@ -41,7 +41,11 @@ class TestPinConstant:
 
     def test_new_model_constant_is_separate_and_unchanged(self):
         assert NEW_MODEL_COLLECTIONS_API_VERSION == "2026-10"
-        assert NEW_MODEL_COLLECTIONS_API_VERSION is not None
+        # separate constant: a different service pin must not move the A1 pass
+        assert Config(
+            shop_domain="s", access_token="t", api_version="2099-01",
+            db_host="h", db_user="u", db_pass="p", db_name="n",
+        ).new_model_collections_graphql_url() == "https://s/admin/api/2026-10/graphql.json"
 
     def test_no_old_pin_left_in_config_source(self):
         src = open(config_module.__file__, encoding="utf-8").read()
