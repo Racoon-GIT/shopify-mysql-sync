@@ -12,17 +12,20 @@ Funzionalità:
 - Sincronizza metafield prodotto (inclusi Google Shopping)
 - Sincronizza immagini prodotto (JSON)
 - Sincronizza body HTML
+- Scrive gli accessori su online_accessories (dopo le scarpe, transazione propria)
 
 Ottimizzazione rispetto a REST:
 - REST: ~9000+ chiamate API (1 per prodotto metafield + 1 per variante metafield)
 - GraphQL: ~75 chiamate (10 prodotti per pagina con tutto incluso, rispetta limite 1000 punti)
 """
 
+import re
 import sys
+from collections import Counter
 from decimal import Decimal
-from typing import Dict, Any, Optional
+from typing import Dict, Any, List, Optional
 
-from src.config import Config, VALID_TAGS, log
+from src.config import Config, ACCESSORY_FAMILIES, VALID_TAGS, log
 from src.shopify_client import ShopifyClient
 from src.db import Database
 
@@ -66,6 +69,108 @@ def is_shoe(product: dict, valid_tags: set) -> bool:
     return any(tag in valid_tags for tag in tags)
 
 
+def accessory_family(product: dict) -> Optional[str]:
+    """
+    Famiglia dell'accessorio in base al productType, indipendente da is_shoe.
+
+    Args:
+        product: Dati prodotto Shopify (normalizzato da GraphQL)
+
+    Returns:
+        str | None: chiave di ACCESSORY_FAMILIES; None se non e' un accessorio
+        o se il titolo contiene "outlet"
+    """
+    if "outlet" in (product.get("title") or "").lower():
+        return None
+    product_type = (product.get("product_type") or "").lower()
+    for family, keywords in ACCESSORY_FAMILIES.items():
+        if any(re.search(rf"\b{keyword}", product_type) for keyword in keywords):
+            return family
+    return None
+
+
+def build_accessory_rows(product: dict, family: str, collections: str) -> List[Dict[str, Any]]:
+    """
+    Righe online_accessories (chiavi = nomi colonna) per le varianti di un prodotto.
+    I prezzi restano grezzi: li converte `sync_accessories`, dentro il suo try.
+    """
+    body_html = sanitize_html(product.get("body_html"))
+    images = ShopifyClient.build_images_json(product)
+    return [
+        {
+            "Variant_id": variant["id"],
+            "Family": family,
+            "Variant_Title": variant.get("title", ""),
+            "SKU": variant.get("sku", ""),
+            "Barcode": variant.get("barcode", ""),
+            "Product_id": product["id"],
+            "Product_title": product.get("title", ""),
+            "Product_handle": product.get("handle", ""),
+            "Vendor": product.get("vendor", ""),
+            "Product_Type": product.get("product_type"),
+            "Price": variant.get("price"),
+            "Compare_AT_Price": variant.get("compare_at_price"),
+            "Stock_Magazzino": variant.get("stock_for_location"),
+            "Inventory_Policy": variant.get("inventory_policy"),
+            "Tags": product.get("tags", ""),
+            "Collections": collections,
+            "Body_HTML": body_html,
+            "Product_Images": images,
+        }
+        for variant in product.get("variants", [])
+    ]
+
+
+def sync_accessories(
+    db: Database,
+    rows: Dict[int, Dict[str, Any]],
+    collect_error: Optional[Exception] = None
+) -> None:
+    """
+    Scrive online_accessories in una transazione propria, dopo il commit delle
+    scarpe. Non solleva mai: un errore qui non cambia l'esito del run.
+
+    Args:
+        db: Database connesso, senza transazioni scarpe in sospeso
+        rows: variant_id -> riga, tutti gli accessori visti in questo run
+        collect_error: primo errore avuto raccogliendoli; con un insieme
+            parziale non si scrive e non si cancella nulla
+    """
+    try:
+        if collect_error:
+            raise collect_error
+        if not rows:
+            log("❌ ERROR accessori: nessun accessorio trovato in questo run, "
+                "online_accessories non modificata")
+            return
+
+        existing_ids = db.get_accessory_variant_ids()
+        for row in rows.values():
+            db.upsert_accessory({
+                **row,
+                "Price": Decimal(row["Price"] or "0"),
+                "Compare_AT_Price": Decimal(row["Compare_AT_Price"] or "0"),
+            })
+        removed = db.delete_accessory_variants(existing_ids - rows.keys())
+        db.commit()
+
+        per_family = Counter(row["Family"] for row in rows.values())
+        log(
+            f"✅ Accessori: {len({row['Product_id'] for row in rows.values()})} prodotti, "
+            f"{len(rows)} varianti | ➕ {len(rows.keys() - existing_ids)} insert | "
+            f"↺ {len(rows.keys() & existing_ids)} update | 🗑️  {removed} rimosse | "
+            + ", ".join(f"{family} {per_family[family]}" for family in ACCESSORY_FAMILIES)
+        )
+    except Exception as exc:
+        try:
+            db.connection.rollback()
+        except Exception:
+            pass  # connessione persa: il server ha gia' scartato la transazione
+        detail = " ".join(str(exc).split())
+        log(f"❌ ERROR accessori: scrittura fallita, online_products non toccata — "
+            f"{type(exc).__name__}: {detail}")
+
+
 def sync_products_graphql(config: Config, client: ShopifyClient, db: Database) -> None:
     """
     Esegue la sincronizzazione completa dei prodotti usando GraphQL.
@@ -90,6 +195,8 @@ def sync_products_graphql(config: Config, client: ShopifyClient, db: Database) -
     tot_ins = 0
     tot_upd = 0
     seen_ids = set()
+    accessory_rows: Dict[int, Dict[str, Any]] = {}
+    accessory_error: Optional[Exception] = None
 
     log("🚀 Avvio sincronizzazione via GraphQL...")
     log("📡 Recupero prodotti con varianti, metafield e inventory inclusi...")
@@ -97,6 +204,16 @@ def sync_products_graphql(config: Config, client: ShopifyClient, db: Database) -
     # Usa GraphQL per recuperare tutto in una volta
     # La location "Magazzino" è gestita direttamente nella query GraphQL
     for product in client.get_products_graphql(status="active", location_name="Magazzino"):
+        # Accessori: raccolti qui (indipendentemente da is_shoe), scritti a fine run
+        try:
+            family = accessory_family(product)
+            if family:
+                collections = ", ".join(collection_map.get(product["id"], []))
+                for row in build_accessory_rows(product, family, collections):
+                    accessory_rows[row["Variant_id"]] = row
+        except Exception as exc:
+            accessory_error = accessory_error or exc
+
         # Filtro per tag
         if not is_shoe(product, VALID_TAGS):
             continue
@@ -205,6 +322,8 @@ def sync_products_graphql(config: Config, client: ShopifyClient, db: Database) -
 
     db.commit()
     log(f"✅ Sync completato. ➕ {tot_ins} insert | ↺ {tot_upd} update | Totale attuale: {len(seen_ids)}")
+
+    sync_accessories(db, accessory_rows, accessory_error)
 
 
 def main() -> None:

@@ -17,10 +17,10 @@ Daily **Shopify → MySQL** sync via GraphQL. Feeds the `online_products` table 
 ## Always-on rules
 
 1. **`online_products` is read by multiple downstream projects**: do NOT change the schema without checking consumers — authoritative reader list in `../docs/shared-database.md`.
-2. **Mandatory tag filter**: the sync only includes products with tags `sneakers personalizzate`, `scarpe personalizzate`, `ciabatte personalizzate`, `stivali personalizzati`. Changing the list impacts all consumers.
+2. **Mandatory tag filter**: `online_products` only includes products with tags `sneakers personalizzate`, `scarpe personalizzate`, `ciabatte personalizzate`, `stivali personalizzati`. Changing the list impacts all consumers. Accessories go to their own table `online_accessories`, chosen by productType (`ACCESSORY_FAMILIES`, `src/config.py`) and written last: their failure is one ERROR line and never touches the shoes.
 3. **Sleep 0.5s between mutating REST calls** (POST/DELETE), exponential backoff on 429/502-504.
 4. **GraphQL preferred**: ~75 calls vs ~9000 with REST. 10 products/page, 1000 points/query limit.
-5. **Coverage test** (`/usr/bin/python3 -m pytest`): mock Shopify/MySQL (no external deps). Files: `test_sync.py`, `test_app.py`, `test_reset.py`.
+5. **Coverage test** (`/usr/bin/python3 -m pytest`): mock Shopify/MySQL (no external deps). Files: `test_sync.py`, `test_accessories.py`, `test_app.py`, `test_reset.py`.
 6. **Keepalive must precede the trigger**: same pattern as Feed-Exporter. Reversed = cold-start fail.
 
 ## Env vars

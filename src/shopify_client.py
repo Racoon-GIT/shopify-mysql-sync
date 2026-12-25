@@ -100,6 +100,7 @@ class ShopifyClient:
                                 barcode
                                 price
                                 compareAtPrice
+                                inventoryPolicy
                                 inventoryItem {
                                     id
                                     legacyResourceId
@@ -540,7 +541,8 @@ class ShopifyClient:
                 "price": var.get("price", "0"),
                 "compare_at_price": var.get("compareAtPrice") or "0",
                 "inventory_item_id": inventory_item_id,
-                "stock_for_location": stock_for_location
+                "stock_for_location": stock_for_location,
+                "inventory_policy": var.get("inventoryPolicy")
             })
 
         return {

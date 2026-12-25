@@ -601,6 +601,46 @@ class Database:
         )
         return self.cursor.rowcount
 
+    # --- Accessori (tabella online_accessories) ---
+    # Solo DML: la tabella la crea SERVER (sql/online_accessories.sql), mai il sync.
+
+    # Colonne scritte dal sync; Synced_At e' gestita a parte.
+    ACCESSORY_COLUMNS = (
+        "Variant_id", "Family", "Variant_Title", "SKU", "Barcode",
+        "Product_id", "Product_title", "Product_handle", "Vendor", "Product_Type",
+        "Price", "Compare_AT_Price", "Stock_Magazzino", "Inventory_Policy",
+        "Tags", "Collections", "Body_HTML", "Product_Images",
+    )
+
+    def get_accessory_variant_ids(self) -> Set[int]:
+        """Tutti i Variant_id presenti in online_accessories."""
+        self.cursor.execute("SELECT Variant_id FROM online_accessories")
+        return {row[0] for row in self.cursor.fetchall()}
+
+    def upsert_accessory(self, row: Dict[str, Any]) -> None:
+        """Inserisce o aggiorna un accessorio (`row` ha per chiavi ACCESSORY_COLUMNS)."""
+        columns = self.ACCESSORY_COLUMNS
+        # Synced_At esplicito: senza, una riga invariata non verrebbe rinfrescata.
+        updates = [f"{c}=VALUES({c})" for c in columns[1:]]
+        updates.append("Synced_At=CURRENT_TIMESTAMP")
+        self.cursor.execute(
+            f"INSERT INTO online_accessories ({', '.join(columns)}) "
+            f"VALUES ({', '.join(['%s'] * len(columns))}) "
+            f"ON DUPLICATE KEY UPDATE {', '.join(updates)}",
+            tuple(row[c] for c in columns),
+        )
+
+    def delete_accessory_variants(self, variant_ids: Set[int]) -> int:
+        """Elimina da online_accessories le varianti indicate."""
+        if not variant_ids:
+            return 0
+        placeholders = ",".join(["%s"] * len(variant_ids))
+        self.cursor.execute(
+            f"DELETE FROM online_accessories WHERE Variant_id IN ({placeholders})",
+            tuple(variant_ids),
+        )
+        return self.cursor.rowcount
+
     # --- Metodi per reset varianti ---
 
     def init_backup_tables(self) -> None:

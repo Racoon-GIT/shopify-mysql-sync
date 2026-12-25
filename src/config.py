@@ -25,6 +25,17 @@ VALID_TAGS = frozenset({
 })
 
 
+# Accessori scritti su `online_accessories`: famiglia -> parole cercate nel
+# productType, sempre a inizio parola ("allacciate" non e' "lacci").
+ACCESSORY_FAMILIES = {
+    "calzini": ("calzin", "calze"),
+    "cappellini": ("berrett", "cappell", "cuffi"),
+    "charms": ("charm", "ciondol"),
+    "lacci": ("stringhe", "lacci"),
+    "portachiavi": ("portachiav",),
+}
+
+
 # Versione API del servizio (A1b, programma Shopify API 2026-10): unica costante,
 # usata da sync (GraphQL prodotti), lag-check, mappa collezioni REST legacy e
 # reset_variants. SHOPIFY_API_VERSION, se impostata, deve essere uguale: altrimenti
