@@ -7,7 +7,7 @@
      - Keep "Tried & discarded" entries while still relevant: they prevent re-proposing dead ends. -->
 
 ## Current state
-Pipeline: build · item: accessori feeds (Google + Meta) · plan: docs/accessori-feed-plan.md · gate-1: Ale 2026-12-25 (GATE:1+xproj+ddl, asked in Feed-Exporter) · gate-2: reviewed · mutants owed
+Pipeline: shipped · item: accessori feeds (Google + Meta; first run 2026-12-26 03:03:44: 65 products, 80 rows, no error) · plan: docs/accessori-feed-plan.md · gate-1: Ale 2026-12-25 (GATE:1+xproj+ddl, asked in Feed-Exporter) · gate-2: reviewed · mutants owed
 (previous item, shipped: A1b full pin bump · plan: docs/shopify-api-2026-10/plan.md · gate-1: Ale 2026-11-05 (GATE:1+xproj, programme plan rev. 2.1 55e28ff; A1b is §2 of IT/SVILUPPO/docs/shopify-api-2026-10/plan.md) · gate-2: suite 252 green + independent review by the coordinator + Ale 2026-12-05 15:00 (O6 «Sì, con il giro di stasera»; mutants halted by Ale 2026-11-23))
 
 **Phase**: the daily sync runs in production on Render (`shopify-sync-ws`, FREE, Frankfurt, 03:00 Rome). The sync-lag watchdog is live and watched. **A1 is shipped**: `build_product_collections_map` = legacy REST map + one GraphQL pass at `2026-10` that appends the titles of collections REST cannot see (service pin untouched). Pushed `7a2d4fe..8e8fccd` 2026-11-20. Per the coordinator (programme `PROGRAM.md` `5d9368f`, not re-measured here): live 18:11 Rome; first run 2026-11-21 03:00 — AC1 green, AC2(b) green (9,799 rows, 0 deleted, 263 rows legacy BEST-SELLER drift only), AC4 LagCheck 08:00 clean; AC3 and AC5 open.
